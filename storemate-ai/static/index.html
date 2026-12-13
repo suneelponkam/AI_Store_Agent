@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StoreMate AI — Smart In-Store Shopping</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-outer: linear-gradient(135deg, #1b6ca8 0%, #0a3d7a 55%, #06254d 100%);
+      --surface: #ffffff;
+      --surface-soft: #f5f6f8;
+      --surface-pill: #f1f3f5;
+      --ink: #16181d;
+      --ink-muted: #6c727f;
+      --border: #e6e8ec;
+      --accent: #0b5ed7;
+      --accent-soft: #e8f1ff;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --red: #dc2626;
+      --radius-xl: 24px;
+      --radius-lg: 22px;
+      --shadow-card: 0 10px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg-outer); color: var(--ink);
+      display: flex; justify-content: center; align-items: stretch;
+    }
+
+    #splash {
+      position: fixed; inset: 0; z-index: 120;
+      background: linear-gradient(180deg, #0061a8 0%, #002b5e 75%, #001433 100%);
+      color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 24px; transition: opacity 0.4s ease, visibility 0.4s ease; cursor: pointer;
+    }
+    #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo { display: flex; align-items: center; gap: 10px; font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; }
+    .splash-sub { margin-top: 12px; font-size: 0.96rem; color: rgba(255,255,255,0.82); max-width: 270px; line-height: 1.5; }
+    .splash-tap { margin-top: 28px; font-size: 0.78rem; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,0.14); backdrop-filter: blur(8px); }
+
+    .app-shell {
+      width: 100%; max-width: 1300px; background: var(--surface);
+      display: grid; grid-template-columns: 1fr; min-height: 100vh; position: relative; overflow: hidden;
+    }
+    .pane { display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding: 18px 18px 88px; background: var(--surface); }
+
+    @media (max-width: 959px) {
+      .pane { display: none; min-height: 100vh; }
+      .pane.active-mobile { display: flex; }
+      .desktop-only { display: none !important; }
+    }
+    @media (min-width: 960px) {
+      body { padding: 20px; align-items: center; }
+      .app-shell {
+        min-height: calc(100vh - 40px); max-height: 890px; border-radius: 34px;
+        box-shadow: 0 30px 70px rgba(0, 15, 40, 0.45);
+        grid-template-columns: 1fr 1.05fr 1fr; border: 6px solid rgba(255,255,255,0.25);
+      }
+      .pane { padding: 20px; border-right: 1px solid var(--border); overflow-y: auto; }
+      #paneExplore { grid-column: 1; grid-row: 1; }
+      #paneDetail, #paneReserved { grid-column: 2; grid-row: 1; display: none; }
+      #paneDetail.desktop-middle-active, #paneReserved.desktop-middle-active { display: flex; }
+      #paneVoice { grid-column: 3; grid-row: 1; border-right: none; }
+    }
+
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+    .greeting h2 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+    .greeting p { margin: 2px 0 0; font-size: 0.82rem; color: var(--ink-muted); }
+
+    .pass-pill-btn {
+      display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      font-size: 0.78rem; font-weight: 700; color: var(--ink); cursor: pointer;
+    }
+    .pass-count {
+      min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+      background: var(--ink); color: #fff; font-size: 0.72rem; display: grid; place-items: center;
+    }
+
+    .local-search {
+      display: flex; align-items: center; gap: 10px; background: var(--surface);
+      border: 1.5px solid var(--border); border-radius: 16px; padding: 9px 13px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04); margin-bottom: 14px;
+    }
+    .local-search input { flex: 1; border: none; outline: none; font-size: 0.88rem; background: transparent; color: var(--ink); min-width: 0; }
+
+    .middle-switcher {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface-soft);
+      padding: 4px; border-radius: 14px; margin-bottom: 12px; border: 1px solid var(--border);
+    }
+    .sw-btn { border: none; background: transparent; border-radius: 10px; padding: 8px 10px; font-size: 0.8rem; font-weight: 700; color: var(--ink-muted); cursor: pointer; }
+    .sw-btn.active { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(15,23,42,0.08); }
+
+    .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .section-head h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .section-head span { font-size: 0.78rem; color: var(--ink-muted); font-weight: 600; cursor: pointer; }
+
+    .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; scrollbar-width: none; flex-shrink: 0; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      border: none; border-radius: 13px; padding: 8px 13px; font-size: 0.8rem; font-weight: 600;
+      background: var(--surface-pill); color: var(--ink-muted); cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .chip.active { background: var(--ink); color: #fff; box-shadow: 0 5px 12px rgba(22, 24, 29, 0.16); }
+
+    /* 2-Column Scrollable Grid showing 6 items cleanly (3 rows x 2 cols), remaining visible on scroll */
+    .cards-scroller {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+      max-height: 518px; /* 3 rows * 164px + 2 * 11px gaps + 4px bottom buffer */
+      overflow-y: auto;
+      padding: 2px 4px 4px 0;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 transparent;
+    }
+    .cards-scroller::-webkit-scrollbar { width: 5px; }
+    .cards-scroller::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    @media (max-width: 959px) {
+      .cards-scroller {
+        max-height: 468px; /* 3 rows * 148px + 2 * 10px gaps */
+        gap: 10px;
+      }
+      .p-card { height: 148px !important; padding: 10px !important; }
+    }
+
+    .p-card {
+      position: relative; height: 164px; border-radius: var(--radius-xl); overflow: hidden; cursor: pointer;
+      box-shadow: var(--shadow-card); transition: transform 0.2s ease; display: flex; flex-direction: column;
+      justify-content: space-between; padding: 11px; color: #fff;
+    }
+    .p-card:hover { transform: translateY(-2px); }
+    .p-card-top { display: flex; justify-content: space-between; align-items: flex-start; z-index: 2; }
+    .p-price-tag { padding: 4px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(255,255,255,0.22); backdrop-filter: blur(10px); }
+    .heart-btn { width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer; background: rgba(255,255,255,0.22); backdrop-filter: blur(10px); color: #fff; display: grid; place-items: center; font-size: 0.88rem; }
+    .heart-btn.saved { background: #fff; color: var(--red); }
+    .p-card-art { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; padding-bottom: 14px; }
+    .p-glass {
+      position: relative; z-index: 2; background: rgba(12, 20, 36, 0.72);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; padding: 8px 10px;
+    }
+    .p-title { font-weight: 700; font-size: 0.8rem; line-height: 1.2; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.68rem; color: rgba(255,255,255,0.84); }
+
+    .quick-prompts { margin-top: 14px; }
+    .prompt-pill {
+      display: inline-block; margin: 3px 5px 3px 0; padding: 7px 11px; border-radius: 11px;
+      background: var(--accent-soft); color: var(--accent); font-size: 0.75rem; font-weight: 600; border: none; cursor: pointer;
+    }
+
+    .detail-hero {
+      position: relative; height: 205px; border-radius: 28px; overflow: hidden; padding: 14px;
+      display: flex; flex-direction: column; justify-content: space-between; color: #fff;
+      margin-bottom: 14px; box-shadow: var(--shadow-card); flex-shrink: 0;
+    }
+    .detail-hero-top { display: flex; justify-content: space-between; z-index: 2; }
+    .circle-glass {
+      width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+      background: rgba(15,23,42,0.45); backdrop-filter: blur(10px); color: #fff;
+      display: grid; place-items: center; font-size: 1rem; font-weight: 700;
+    }
+    .detail-glass {
+      z-index: 2; background: rgba(12, 20, 36, 0.74); backdrop-filter: blur(14px);
+      border-radius: 18px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .detail-glass h3 { margin: 0 0 3px; font-size: 1rem; font-weight: 700; line-height: 1.25; }
+    .detail-glass .loc { font-size: 0.75rem; color: rgba(255,255,255,0.82); }
+    .detail-price { text-align: right; flex-shrink: 0; }
+    .detail-price small { display: block; font-size: 0.68rem; color: rgba(255,255,255,0.7); }
+    .detail-price strong { font-size: 1.15rem; font-weight: 800; }
+
+    .detail-tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .d-tab { background: none; border: none; padding: 7px 0; font-size: 0.9rem; font-weight: 700; color: var(--ink-muted); cursor: pointer; border-bottom: 2.5px solid transparent; }
+    .d-tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+    .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box { background: var(--surface-soft); border-radius: 14px; padding: 9px; display: flex; align-items: center; gap: 7px; font-size: 0.78rem; font-weight: 700; }
+    .stat-ico { width: 26px; height: 26px; border-radius: 8px; background: #fff; display: grid; place-items: center; font-size: 0.82rem; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .detail-desc { font-size: 0.85rem; color: var(--ink-muted); line-height: 1.5; margin: 0 0 8px; }
+
+    .map-card { background: #f8fafc; border: 1.5px solid var(--border); border-radius: 18px; padding: 10px; }
+    .map-legend { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 0.75rem; font-weight: 700; }
+    svg.map { width: 100%; height: 225px; display: block; border-radius: 12px; background: #ffffff; }
+
+    .elder-assist-btn {
+      width: 100%; margin-top: 8px; padding: 11px 12px; border-radius: 12px;
+      border: 1.5px solid #bbf7d0; background: #f0fdf4; color: #166534;
+      font-size: 0.8rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .coworker-banner {
+      margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #dcfce7; color: #14532d;
+      font-size: 0.78rem; font-weight: 600; border: 1px solid #86efac; display: none;
+    }
+    .coworker-banner.show { display: block; }
+
+    /* Positioned directly below content instead of pushed to bottom edge */
+    .cta-row { margin-top: 14px; display: flex; gap: 10px; padding-top: 4px; }
+    .cta-dark {
+      flex: 1; border: none; border-radius: 18px; padding: 14px 16px; background: var(--ink); color: #fff;
+      font-size: 0.92rem; font-weight: 700; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px;
+      box-shadow: 0 10px 24px rgba(22, 24, 29, 0.2);
+    }
+    .cta-soft { border: 1.5px solid var(--border); border-radius: 18px; padding: 14px 18px; background: var(--surface); color: var(--ink); font-weight: 700; cursor: pointer; }
+
+    /* Reserved & Billing Pass Page */
+    .res-card { border: 1.5px solid var(--border); border-radius: 22px; padding: 16px; background: var(--surface); box-shadow: 0 8px 22px rgba(15,23,42,0.05); margin-bottom: 14px; }
+    .res-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+    .res-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+    .res-badge.paid { background: var(--green-soft); color: var(--green); }
+    .res-badge.counter { background: var(--amber-soft); color: var(--amber); }
+
+    .pass-ticket {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #fff;
+      border-radius: 16px; padding: 12px 14px; margin: 10px 0;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .pass-id { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.06em; color: #38bdf8; }
+    .res-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .btn-pay-online { border: none; border-radius: 12px; padding: 11px 10px; font-size: 0.8rem; font-weight: 700; background: var(--ink); color: #fff; cursor: pointer; }
+    .btn-pay-counter { border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 10px; font-size: 0.8rem; font-weight: 700; background: var(--surface-soft); color: var(--ink); cursor: pointer; }
+    .empty-box { text-align: center; padding: 36px 20px; border: 1.5px dashed var(--border); border-radius: 22px; color: var(--ink-muted); font-size: 0.88rem; }
+
+    /* Voice AI Slide */
+    .voice-card { background: linear-gradient(135deg, #004e92 0%, #002b5e 100%); color: #fff; border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 10px; }
+    .voice-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .status-pill { padding: 5px 11px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(255,255,255,0.16); color: #fff; }
+    .status-pill.live { background: rgba(34, 197, 94, 0.28); color: #bbf7d0; }
+    .status-pill.listening { background: rgba(245, 158, 11, 0.35); color: #fef08a; }
+    .voice-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .v-btn { border: none; border-radius: 12px; padding: 8px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer; background: #fff; color: var(--ink); }
+    .v-btn.ghost { background: rgba(255,255,255,0.16); color: #fff; }
+    .v-btn.danger { background: var(--red); color: #fff; }
+    .v-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .lang-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .lang-bar::-webkit-scrollbar { display: none; }
+    .lang-pill {
+      border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.88); border-radius: 999px; padding: 5px 10px;
+      font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .lang-pill.active { background: #38bdf8; color: #06254d; border-color: #38bdf8; }
+
+    .search-pill {
+      display: flex; align-items: center; gap: 6px; background: var(--surface);
+      border: 1.5px solid var(--border); border-radius: 999px; padding: 6px 8px 6px 14px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05); margin-bottom: 10px;
+    }
+    .search-pill input { flex: 1; border: none; outline: none; font-size: 0.88rem; background: transparent; color: var(--ink); min-width: 0; }
+    .icon-btn { width: 36px; height: 36px; border-radius: 12px; border: none; cursor: pointer; display: grid; place-items: center; background: var(--surface-soft); color: var(--ink); flex-shrink: 0; }
+    .icon-btn.primary { background: var(--ink); color: #fff; }
+    .icon-btn.listening { background: var(--red); color: #fff; animation: pulse 1.2s infinite; }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(220,38,38,0.45); }
+      70% { box-shadow: 0 0 0 10px rgba(220,38,38,0); }
+      100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); }
+    }
+
+    .transcript-box {
+      flex: 1; min-height: 210px; max-height: 320px; overflow-y: auto; background: var(--surface-soft);
+      border: 1px solid var(--border); border-radius: 18px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
+    }
+    .msg { padding: 9px 13px; border-radius: 16px; max-width: 86%; font-size: 0.85rem; line-height: 1.45; }
+    .msg.user { align-self: flex-end; background: var(--ink); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.assistant { align-self: flex-start; background: #fff; border: 1px solid var(--border); color: var(--ink); border-bottom-left-radius: 4px; }
+    .msg.system { align-self: center; color: var(--ink-muted); font-size: 0.75rem; text-align: center; }
+    .msg.coworker-card {
+      align-self: stretch; max-width: 100%; background: #ecfdf5; border: 1.5px solid #86efac;
+      color: #14532d; border-radius: 14px; padding: 10px 12px; font-size: 0.8rem;
+    }
+
+    .cam-strip { display: none; align-items: center; gap: 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 16px; padding: 10px; margin-bottom: 10px; }
+    .cam-strip.open { display: flex; }
+    video { width: 76px; height: 56px; border-radius: 10px; background: #0f172a; object-fit: cover; flex-shrink: 0; }
+    .mini-btn { border: 1px solid var(--border); background: #fff; color: var(--ink); border-radius: 10px; padding: 6px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+
+    .monitor-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--border); cursor: pointer; user-select: none; }
+    .monitor-left { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; }
+    .toggle-switch { width: 38px; height: 22px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background 0.2s; }
+    .toggle-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+    .toggle-switch.on { background: var(--accent); }
+    .toggle-switch.on::after { transform: translateX(16px); }
+
+    .tool-log { display: none; margin-top: 8px; background: #0f172a; color: #cbd5e1; border-radius: 14px; padding: 10px 12px; max-height: 150px; overflow-y: auto; font-size: 0.75rem; }
+    .tool-log.open { display: block; }
+    .tool-entry { padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,0.12); }
+    .tool-entry:last-child { border-bottom: none; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 110; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); display: none; place-items: center; padding: 20px; }
+    .modal-backdrop.open { display: grid; }
+    .modal-card { width: 100%; max-width: 380px; background: #fff; border-radius: 26px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.28); }
+    .pay-opt { display: flex; align-items: center; justify-content: space-between; border: 1.5px solid var(--border); border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; cursor: pointer; font-size: 0.86rem; font-weight: 700; }
+    .pay-opt.selected { border-color: var(--accent); background: var(--accent-soft); }
+
+    .bottom-nav { display: none; }
+    @media (max-width: 959px) {
+      .bottom-nav {
+        position: fixed; bottom: 0; left: 0; right: 0; height: 68px; z-index: 50;
+        background: rgba(255,255,255,0.96); backdrop-filter: blur(12px);
+        border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center;
+      }
+      .nav-item { background: none; border: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.7rem; font-weight: 700; color: var(--ink-muted); cursor: pointer; position: relative; }
+      .nav-item.active { color: var(--ink); }
+      .nav-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--red); display: none; }
+      .nav-item.active .nav-dot { display: block; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="splash" onclick="dismissSplash()">
+  <div class="splash-logo">
+    <span>StoreMate</span>
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+    </svg>
+  </div>
+  <div class="splash-sub">Find Products, Navigate Store Aisles & Switch Languages Seamlessly With Voice AI</div>
+  <div class="splash-tap">Tap anywhere to enter store →</div>
+</div>
+
+<div class="app-shell">
+  <!-- PANE 1: Explore Store -->
+  <section id="paneExplore" class="pane active-mobile">
+    <div class="top-bar">
+      <div class="greeting">
+        <h2>Hi, Shopper 👋</h2>
+        <p>Explore the store · EN / HI / TA / TE</p>
+      </div>
+      <button class="pass-pill-btn" onclick="openReservedPage()">
+        <span>🧾 Reserved</span>
+        <span id="topReservedCount" class="pass-count">0</span>
+      </button>
+    </div>
+
+    <div class="local-search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6c727f" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <input id="catalogFilterInput" type="text" placeholder="Filter store catalog (e.g. Sony, Mixer, Shoes)..." oninput="filterByText(this.value)" />
+    </div>
+
+    <div class="section-head">
+      <h3>Popular in Store</h3>
+      <span onclick="filterCategory('all', document.querySelector('.chip'))">View all</span>
+    </div>
+
+    <div class="chips">
+      <button class="chip active" onclick="filterCategory('all', this)">All items</button>
+      <button class="chip" onclick="filterCategory('under5k', this)">Under ₹5k</button>
+      <button class="chip" onclick="filterCategory('headphones', this)">Audio</button>
+      <button class="chip" onclick="filterCategory('kitchen', this)">Kitchen</button>
+      <button class="chip" onclick="filterCategory('shoes', this)">Footwear</button>
+      <button class="chip" onclick="filterCategory('tv', this)">Smart TV</button>
+    </div>
+
+    <div id="productGrid" class="cards-scroller"></div>
+
+    <div class="quick-prompts">
+      <div class="section-head" style="margin-bottom:6px;">
+        <h3 style="font-size:0.86rem;">Quick Multilingual & Co-Worker Prompts</h3>
+      </div>
+      <button class="prompt-pill" onclick="askPreset('Best noise cancelling headphones under 5000?')">🎧 ANC under ₹5k</button>
+      <button class="prompt-pill" onclick="askPreset('Do you have Apple AirPods Max in stock?')">🚨 Missing item → Alert Co-worker</button>
+      <button class="prompt-pill" onclick="askPreset('I am an elderly customer and I do not know how to go to Aisle B1, please send someone to help me.')">👴 Elder Assist to Aisle</button>
+      <button class="prompt-pill" onclick="askPreset('Mixer grinder dikhao aur kis aisle mein milega?')">🗣️ Hinglish: Mixer kahan hai?</button>
+    </div>
+  </section>
+
+  <!-- PANE 2A: Product Detail & Architectural Store Map -->
+  <section id="paneDetail" class="pane desktop-middle-active">
+    <div class="middle-switcher desktop-only">
+      <button class="sw-btn active" onclick="switchDesktopMiddle('paneDetail')">📍 Item & Floor Map</button>
+      <button class="sw-btn" onclick="switchDesktopMiddle('paneReserved')">🧾 Reserved (<span class="res-count-sync">0</span>)</button>
+    </div>
+
+    <div id="detailHero" class="detail-hero">
+      <div class="detail-hero-top">
+        <button class="circle-glass" onclick="switchMobileTab('paneExplore')" title="Back">←</button>
+        <button id="detailBookmark" class="circle-glass" onclick="toggleSaveCurrent()" title="Save">♡</button>
+      </div>
+      <div id="detailArt" class="p-card-art"></div>
+      <div class="detail-glass">
+        <div>
+          <h3 id="dTitle">Sony WH-1000XM5</h3>
+          <div id="dLoc" class="loc">📍 Aisle A1 · Shelf 3B</div>
+        </div>
+        <div class="detail-price">
+          <small>Store Price</small>
+          <strong id="dPrice">₹24,990</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-tabs">
+      <button id="tabBtnOverview" class="d-tab active" onclick="switchDetailTab('overview', this)">Overview</button>
+      <button id="tabBtnMap" class="d-tab" onclick="switchDetailTab('map', this)">Store Map</button>
+      <button id="tabBtnSpecs" class="d-tab" onclick="switchDetailTab('specs', this)">Specs</button>
+    </div>
+
+    <div id="tabOverview">
+      <div class="stat-row">
+        <div class="stat-box"><div class="stat-ico">⏱️</div><span id="dWalk">45s walk</span></div>
+        <div class="stat-box"><div class="stat-ico">📦</div><span id="dStock">7 left</span></div>
+        <div class="stat-box"><div class="stat-ico">⭐</div><span id="dRating">4.8</span></div>
+      </div>
+      <p id="dDesc" class="detail-desc"></p>
+    </div>
+
+    <div id="tabMap" style="display:none; margin-bottom:8px;">
+      <div class="map-card">
+        <div class="map-legend">
+          <span>Architectural Floor Plan</span>
+          <span id="routeBadge" style="color:var(--accent);">Entrance → Aisle A1</span>
+        </div>
+        <svg id="floorMap" class="map" viewBox="0 0 540 340"></svg>
+      </div>
+      <button class="elder-assist-btn" onclick="requestElderAisleAssist()">
+        <span>🙋</span><span>Need a Co-Worker to Guide You? (Elder Assist)</span>
+      </button>
+      <div id="mapCoworkerBanner" class="coworker-banner"></div>
+    </div>
+
+    <div id="tabSpecs" style="display:none; margin-bottom:8px;">
+      <div id="dSpecsBox" class="detail-desc" style="background:var(--surface-soft); padding:12px; border-radius:14px;"></div>
+    </div>
+
+    <div class="cta-row">
+      <button class="cta-soft" onclick="askAboutCurrent()">Ask AI</button>
+      <button class="cta-dark" onclick="reserveCurrentDirect()">
+        <span>Reserve Item</span>
+        <span>➤</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- PANE 2B: Reserved Items & Billing Pass Page -->
+  <section id="paneReserved" class="pane">
+    <div class="middle-switcher desktop-only">
+      <button class="sw-btn" onclick="switchDesktopMiddle('paneDetail')">📍 Item & Floor Map</button>
+      <button class="sw-btn active" onclick="switchDesktopMiddle('paneReserved')">🧾 Reserved (<span class="res-count-sync">0</span>)</button>
+    </div>
+
+    <div class="top-bar" style="margin-bottom:12px;">
+      <div class="greeting">
+        <h2 style="font-size:1.25rem;">Reserved & Billing Pass</h2>
+        <p>Show your Unique ID at Express Billing or pay online</p>
+      </div>
+    </div>
+
+    <div id="reservedList"></div>
+  </section>
+
+  <!-- PANE 3: Voice AI Slide -->
+  <section id="paneVoice" class="pane">
+    <div class="voice-card">
+      <div class="voice-top">
+        <div>
+          <strong style="font-size:1rem;">StoreMate Live Copilot</strong>
+          <div style="font-size:0.74rem; opacity:0.82;">Switch languages anytime in the same session</div>
+        </div>
+        <div id="connStatus" class="status-pill">Ready</div>
+      </div>
+      <div class="voice-btns">
+        <button id="btnSpeak5s" class="v-btn" onclick="handleSpeak5sClick()">🎙️ Speak (5s)</button>
+        <button id="btnStartLive" class="v-btn ghost">Continuous</button>
+        <button id="btnStop" class="v-btn danger" disabled>End</button>
+      </div>
+      <div class="lang-bar" id="langBar">
+        <button class="lang-pill active" onclick="selectLanguage('auto', 'Auto (Mix)', this)">🌐 Auto (Mix)</button>
+        <button class="lang-pill" onclick="selectLanguage('en-IN', 'English', this)">English</button>
+        <button class="lang-pill" onclick="selectLanguage('hi-IN', 'Hindi', this)">हिन्दी</button>
+        <button class="lang-pill" onclick="selectLanguage('ta-IN', 'Tamil', this)">தமிழ்</button>
+        <button class="lang-pill" onclick="selectLanguage('te-IN', 'Telugu', this)">తెలుగు</button>
+        <button class="lang-pill" onclick="selectLanguage('hinglish', 'Hinglish', this)">Hinglish</button>
+      </div>
+    </div>
+
+    <div class="search-pill">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#6c727f" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <input id="textInput" type="text" placeholder="Ask in any language (e.g. 'ANC under 5000')..." />
+      <button id="btnQuickCam" class="icon-btn" title="Visual Search" onclick="toggleCamDrawer()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+        </svg>
+      </button>
+      <button id="btnMicHero" class="icon-btn primary" title="Speak 5s" onclick="handleSpeak5sClick()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>
+        </svg>
+      </button>
+      <button id="btnSendText" class="icon-btn" title="Send" style="background:#e8f1ff;color:#0b5ed7;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="camDrawer" class="cam-strip">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas" width="640" height="480" hidden></canvas>
+      <div style="flex:1;">
+        <div style="font-size:0.76rem; font-weight:700; margin-bottom:6px;">Visual Product Scanner</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="btnCam" class="mini-btn">Start Cam</button>
+          <button id="btnSnap" class="mini-btn" disabled>Snap</button>
+          <label class="mini-btn" style="cursor:pointer;">
+            Upload Photo
+            <input id="fileInput" type="file" accept="image/*" hidden />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div id="transcript" class="transcript-box">
+      <div class="msg system">Speak or type in English, Hindi, Tamil, Telugu, or Hinglish—switch languages anytime!</div>
+    </div>
+
+    <div class="monitor-bar" onclick="toggleMonitoring()">
+      <div class="monitor-left">
+        <span>📊 Monitoring</span>
+        <span id="monitorBadge" class="pass-count" style="background:var(--accent);">0</span>
+      </div>
+      <div id="monitorSwitch" class="toggle-switch"></div>
+    </div>
+    <div id="toolFeed" class="tool-log">
+      <div style="color:#94a3b8;">Tool calls & grounding telemetry will appear here when triggered.</div>
+    </div>
+  </section>
+</div>
+
+<!-- Online Payment Modal -->
+<div id="payModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="margin:0; font-size:1.1rem;">Express Online Checkout</h3>
+      <button class="circle-glass" style="background:var(--surface-soft);color:var(--ink);" onclick="closePayModal()">✕</button>
+    </div>
+    <div id="paySummary" style="font-size:0.85rem; color:var(--ink-muted); margin-bottom:14px;"></div>
+
+    <div class="pay-opt selected" onclick="selectPayMethod(this)">
+      <span>📱 UPI (GPay / PhonePe / Paytm)</span><span>●</span>
+    </div>
+    <div class="pay-opt" onclick="selectPayMethod(this)">
+      <span>💳 Credit / Debit Card</span><span>○</span>
+    </div>
+    <div class="pay-opt" onclick="selectPayMethod(this)">
+      <span>🏦 NetBanking / Store Wallet</span><span>○</span>
+    </div>
+
+    <button id="btnConfirmOnlinePay" class="cta-dark" style="width:100%; margin-top:12px;" onclick="completeOnlinePayment()">
+      Pay Now
+    </button>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" data-pane="paneExplore" onclick="switchMobileTab('paneExplore')">
+    <span>🏠</span><span>Explore</span><span class="nav-dot"></span>
+  </button>
+  <button class="nav-item" data-pane="paneDetail" onclick="switchMobileTab('paneDetail')">
+    <span>🗺️</span><span>Item & Map</span><span class="nav-dot"></span>
+  </button>
+  <button class="nav-item" data-pane="paneReserved" onclick="switchMobileTab('paneReserved')">
+    <span>🧾</span><span>Reserved</span><span class="nav-dot"></span>
+  </button>
+  <button class="nav-item" data-pane="paneVoice" onclick="switchMobileTab('paneVoice')">
+    <span>🎙️</span><span>Voice AI</span><span class="nav-dot"></span>
+  </button>
+</nav>
+
+<script>
+  function dismissSplash() { el("splash").classList.add("hide"); }
+  setTimeout(dismissSplash, 1200);
+  const el = (id) => document.getElementById(id);
+
+  const PRODUCTS = [
+    {
+      id: "P101", name: "Sony WH-1000XM5", fullName: "Sony WH-1000XM5 Wireless ANC",
+      category: "headphones", price: 24990, rating: 4.8, aisle: "A1", shelf: "3B",
+      section: "Electronics · Audio", stock: 7,
+      grad: "linear-gradient(155deg, #2b2d6e 0%, #113a6e 55%, #071936 100%)",
+      icon: "🎧", specs: "30hr battery · Industry-leading ANC · Multipoint Bluetooth · USB-C fast charge"
+    },
+    {
+      id: "P102", name: "boAt Rockerz 551 ANC", fullName: "boAt Rockerz 551 ANC Over-Ear",
+      category: "headphones", price: 2999, rating: 4.3, aisle: "A1", shelf: "1A",
+      section: "Electronics · Audio", stock: 18,
+      grad: "linear-gradient(155deg, #0f766e 0%, #0f4c5c 55%, #082032 100%)",
+      icon: "🎶", specs: "35dB hybrid ANC · Up to 100hr playback · ASAP fast charge"
+    },
+    {
+      id: "P103", name: "JBL Tune 770NC", fullName: "JBL Tune 770NC Wireless",
+      category: "headphones", price: 5999, rating: 4.5, aisle: "A1", shelf: "2C",
+      section: "Electronics · Audio", stock: 0,
+      grad: "linear-gradient(155deg, #7c2d12 0%, #431407 100%)",
+      icon: "🔊", specs: "Adaptive noise cancelling · 70hr battery · Lightweight foldable design"
+    },
+    {
+      id: "P201", name: "Philips 750W Mixer", fullName: "Philips HL7756/00 750W Mixer Grinder",
+      category: "kitchen", price: 3699, rating: 4.4, aisle: "B1", shelf: "2A",
+      section: "Home & Kitchen", stock: 12,
+      grad: "linear-gradient(155deg, #1d4ed8 0%, #1e3a8a 60%, #0f172a 100%)",
+      icon: "🥤", specs: "750W Turbo motor · 3 stainless steel jars · 2-year warranty"
+    },
+    {
+      id: "P202", name: "Prestige Iris Plus", fullName: "Prestige Iris Plus 750W Mixer",
+      category: "kitchen", price: 3199, rating: 4.2, aisle: "B1", shelf: "2B",
+      section: "Home & Kitchen", stock: 9,
+      grad: "linear-gradient(155deg, #0369a1 0%, #0c4a6e 100%)",
+      icon: "⚡", specs: "750W motor · 4 jars including juicer jar · Overload protector"
+    },
+    {
+      id: "P301", name: "Samsung 55\" 4K TV", fullName: "Samsung 55-inch Crystal 4K UHD TV",
+      category: "tv", price: 43990, rating: 4.6, aisle: "B2", shelf: "Wall 1",
+      section: "Home Entertainment", stock: 4,
+      grad: "linear-gradient(155deg, #312e81 0%, #1e1b4b 100%)",
+      icon: "📺", specs: "4K Crystal Processor · HDR10+ · Tizen OS · 3 HDMI ports"
+    },
+    {
+      id: "P401", name: "Nike Revolution 7", fullName: "Nike Revolution 7 Running Shoes",
+      category: "shoes", price: 3695, rating: 4.5, aisle: "C1", shelf: "4D",
+      section: "Footwear & Sports", stock: 14,
+      grad: "linear-gradient(155deg, #065f46 0%, #064e3b 100%)",
+      icon: "👟", specs: "Foam midsole cushioning · Breathable mesh · Sizes UK 7 to UK 11"
+    }
+  ];
+
+  const CORRIDOR_ROUTES = {
+    A1: [[85, 298], [85, 132], [125, 132], [125, 102]],
+    A2: [[85, 298], [85, 240], [230, 240], [230, 132], [328, 132], [328, 102]],
+    B1: [[85, 298], [85, 240], [125, 240], [125, 214]],
+    B2: [[85, 298], [85, 240], [328, 240], [328, 214]],
+    C1: [[85, 298], [85, 240], [422, 240], [422, 132], [452, 132]],
+    Checkout: [[85, 298], [85, 240], [405, 240], [405, 265]]
+  };
+
+  let savedIds = new Set(["P101"]);
+  let currentProduct = PRODUCTS[0];
+  let reservations = [];
+  let payingResId = null;
+  let monitorCount = 0;
+  let selectedLang = "auto";
+  let turnSealed = { user: true, assistant: true };
+
+  let ws = null, connectPromise = null;
+  let micCtx = null, playCtx = null, micStream = null, camStream = null;
+  let micSending = false, micTimer = null, countdownInterval = null;
+  let activeSources = [], nextPlayTime = 0;
+
+  function switchMobileTab(paneId) {
+    document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active-mobile"));
+    el(paneId).classList.add("active-mobile");
+    document.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.pane === paneId));
+  }
+
+  function switchDesktopMiddle(paneId) {
+    el("paneDetail").classList.remove("desktop-middle-active");
+    el("paneReserved").classList.remove("desktop-middle-active");
+    el(paneId).classList.add("desktop-middle-active");
+  }
+
+  function openReservedPage() {
+    if (window.innerWidth < 960) switchMobileTab("paneReserved");
+    else switchDesktopMiddle("paneReserved");
+  }
+
+  function openMapRouteTo(aisleKey, labelText) {
+    if (window.innerWidth < 960) switchMobileTab("paneDetail");
+    else switchDesktopMiddle("paneDetail");
+    switchDetailTab("map", el("tabBtnMap"));
+    el("routeBadge").textContent = labelText;
+    renderArchitecturalMap(aisleKey);
+  }
+
+  function toggleMonitoring() {
+    const isOn = el("monitorSwitch").classList.toggle("on");
+    el("toolFeed").classList.toggle("open", isOn);
+  }
+  function toggleCamDrawer() { el("camDrawer").classList.toggle("open"); }
+
+  function selectLanguage(langCode, label, btn) {
+    selectedLang = langCode;
+    document.querySelectorAll(".lang-pill").forEach((p) => p.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: "set_language", lang: langCode }));
+      addTranscript("system", `Language switched to ${label} (same session active).`);
+    }
+  }
+
+  function showCoworkerDispatchUI(data) {
+    const box = el("transcript");
+    const card = document.createElement("div");
+    card.className = "msg coworker-card";
+    card.innerHTML = `
+      <strong>🤝 ${data.headline || "Co-Worker Notified"}</strong><br>
+      <span>${data.detail || ""}</span><br>
+      <span class="mono" style="font-size:0.74rem;font-weight:700;">Ticket: ${data.ticket_id} · ETA: ${data.eta || "~1-2 mins"}</span>
+    `;
+    box.appendChild(card);
+    box.scrollTop = box.scrollHeight;
+
+    const banner = el("mapCoworkerBanner");
+    banner.innerHTML = `🤝 <strong>${data.headline}</strong> (${data.ticket_id}) — ETA ${data.eta || "~1-2 mins"}`;
+    banner.classList.add("show");
+  }
+
+  async function requestElderAisleAssist() {
+    const payload = {
+      reason: `Shopper requested in-person co-worker guidance to reach ${currentProduct.fullName} at Aisle ${currentProduct.aisle}.`,
+      assistance_type: "aisle_escort",
+      requested_item: currentProduct.fullName,
+      target_aisle: currentProduct.aisle,
+      current_zone: "Main Entrance"
+    };
+    try {
+      const res = await fetch("/api/notify-coworker", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      showCoworkerDispatchUI(await res.json());
+    } catch {
+      alert("Could not reach store desk right now.");
+    }
+  }
+
+  function renderProducts(list) {
+    const grid = el("productGrid");
+    grid.innerHTML = "";
+    list.forEach((p) => {
+      const isSaved = savedIds.has(p.id);
+      const card = document.createElement("div");
+      card.className = "p-card";
+      card.style.background = p.grad;
+      card.onclick = () => selectProduct(p, true);
+      card.innerHTML = `
+        <div class="p-card-top">
+          <span class="p-price-tag">₹${p.price.toLocaleString("en-IN")}</span>
+          <button class="heart-btn ${isSaved ? "saved" : ""}" onclick="event.stopPropagation(); toggleSave('${p.id}')">${isSaved ? "♥" : "♡"}</button>
+        </div>
+        <div class="p-card-art"><div style="font-size:2.7rem; filter:drop-shadow(0 8px 16px rgba(0,0,0,0.35));">${p.icon}</div></div>
+        <div class="p-glass">
+          <div class="p-title">${p.name}</div>
+          <div class="p-meta">
+            <span>📍 ${p.aisle} · ${p.stock > 0 ? p.stock + " left" : "Out"}</span>
+            <span>★ ${p.rating}</span>
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function filterCategory(cat, btn) {
+    document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+    el("catalogFilterInput").value = "";
+    if (cat === "all") return renderProducts(PRODUCTS);
+    if (cat === "under5k") return renderProducts(PRODUCTS.filter((p) => p.price <= 5000));
+    renderProducts(PRODUCTS.filter((p) => p.category === cat));
+  }
+
+  function filterByText(q) {
+    const term = q.trim().toLowerCase();
+    if (!term) return renderProducts(PRODUCTS);
+    renderProducts(PRODUCTS.filter((p) =>
+      `${p.fullName} ${p.category} ${p.aisle} ${p.specs}`.toLowerCase().includes(term)
+    ));
+  }
+
+  function toggleSave(id) {
+    if (savedIds.has(id)) savedIds.delete(id); else savedIds.add(id);
+    renderProducts(PRODUCTS);
+    el("detailBookmark").textContent = savedIds.has(currentProduct.id) ? "♥" : "♡";
+  }
+  function toggleSaveCurrent() { toggleSave(currentProduct.id); }
+
+  function selectProduct(p, openDetail = false) {
+    currentProduct = p;
+    el("detailHero").style.background = p.grad;
+    el("detailArt").innerHTML = `<div style="font-size:4.6rem; filter:drop-shadow(0 14px 28px rgba(0,0,0,0.4));">${p.icon}</div>`;
+    el("dTitle").textContent = p.fullName;
+    el("dLoc").textContent = `📍 Aisle ${p.aisle} · Shelf ${p.shelf} (${p.section})`;
+    el("dPrice").textContent = `₹${p.price.toLocaleString("en-IN")}`;
+    el("dWalk").textContent = "45s walk";
+    el("dStock").textContent = p.stock > 0 ? `${p.stock} in stock` : "Out of stock";
+    el("dRating").textContent = `${p.rating} ★`;
+    el("dDesc").textContent = `${p.fullName} is located in ${p.section}, Aisle ${p.aisle} (Shelf ${p.shelf}). Key highlights: ${p.specs}.`;
+    el("dSpecsBox").innerHTML = `<strong>Specifications</strong><br>${p.specs}<br><br><strong>Product ID:</strong> ${p.id}<br><strong>Availability:</strong> ${p.stock > 0 ? "In stock for pickup or reservation" : "Currently out of stock (Co-worker can check backroom)"}`;
+    el("routeBadge").textContent = `Entrance → Aisle ${p.aisle}`;
+    el("detailBookmark").textContent = savedIds.has(p.id) ? "♥" : "♡";
+    el("mapCoworkerBanner").classList.remove("show");
+    renderArchitecturalMap(p.aisle);
+    if (openDetail) {
+      if (window.innerWidth < 960) switchMobileTab("paneDetail");
+      else switchDesktopMiddle("paneDetail");
+    }
+  }
+
+  function switchDetailTab(tab, btn) {
+    document.querySelectorAll(".d-tab").forEach((t) => t.classList.remove("active"));
+    btn.classList.add("active");
+    el("tabOverview").style.display = tab === "overview" ? "block" : "none";
+    el("tabMap").style.display = tab === "map" ? "block" : "none";
+    el("tabSpecs").style.display = tab === "specs" ? "block" : "none";
+  }
+
+  function renderArchitecturalMap(targetAisle) {
+    const svg = el("floorMap");
+    const route = CORRIDOR_ROUTES[targetAisle] || CORRIDOR_ROUTES.A1;
+    const ptsStr = route.map((pt) => pt.join(",")).join(" ");
+
+    let footstepsMarkup = "";
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x1, y1] = route[i], [x2, y2] = route[i + 1];
+      const dx = x2 - x1, dy = y2 - y1, dist = Math.hypot(dx, dy);
+      const angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+      const stepCount = Math.floor(dist / 32);
+      for (let s = 1; s <= stepCount; s++) {
+        const t = s / (stepCount + 1);
+        const fx = x1 + dx * t, fy = y1 + dy * t;
+        footstepsMarkup += `
+          <g transform="translate(${fx.toFixed(1)}, ${fy.toFixed(1)}) rotate(${angle.toFixed(1)})">
+            <circle cx="0" cy="0" r="8" fill="#ffffff" fill-opacity="0.92" stroke="#bfdbfe" stroke-width="1"/>
+            <ellipse cx="-2.4" cy="-1.5" rx="1.6" ry="3.2" fill="#0b5ed7"/>
+            <ellipse cx="-2.4" cy="3.1" rx="1.3" ry="1.4" fill="#0b5ed7"/>
+            <ellipse cx="2.4" cy="-3.1" rx="1.6" ry="3.2" fill="#0b5ed7"/>
+            <ellipse cx="2.4" cy="1.5" rx="1.3" ry="1.4" fill="#0b5ed7"/>
+          </g>`;
+      }
+    }
+
+    const endPt = route[route.length - 1];
+    const hl = (zone) => targetAisle === zone ? 'stroke="#0b5ed7" stroke-width="2.5" fill="#eff6ff"' : 'stroke="#94a3b8" stroke-width="1.5" fill="#f8fafc"';
+
+    svg.innerHTML = `
+      <defs>
+        <pattern id="archGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+          <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#f1f5f9" stroke-width="1"/>
+        </pattern>
+        <marker id="routeArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#0b5ed7" />
+        </marker>
+      </defs>
+      <rect x="0" y="0" width="540" height="340" fill="url(#archGrid)" />
+      <path d="M 55 322 L 18 322 L 18 18 L 522 18 L 522 322 L 118 322" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="square" />
+      <path d="M 55 322 A 28 28 0 0 1 83 294" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <path d="M 118 322 A 28 28 0 0 0 90 294" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <line x1="55" y1="322" x2="55" y2="294" stroke="#334155" stroke-width="2"/>
+      <line x1="118" y1="322" x2="118" y2="294" stroke="#334155" stroke-width="2"/>
+      <rect x="225" y="127" width="10" height="10" fill="#1e293b"/>
+      <rect x="225" y="235" width="10" height="10" fill="#1e293b"/>
+      <rect x="417" y="127" width="10" height="10" fill="#1e293b"/>
+
+      <rect x="34" y="30" width="180" height="80" rx="6" ${hl('A1')} />
+      <rect x="46" y="42" width="156" height="11" rx="2" fill="#cbd5e1"/><rect x="46" y="60" width="156" height="11" rx="2" fill="#cbd5e1"/><rect x="46" y="78" width="156" height="11" rx="2" fill="#cbd5e1"/>
+      <text x="124" y="103" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">AISLE A1 · AUDIO</text>
+
+      <rect x="246" y="30" width="164" height="80" rx="6" ${hl('A2')} />
+      <rect x="258" y="42" width="140" height="11" rx="2" fill="#cbd5e1"/><rect x="258" y="60" width="140" height="11" rx="2" fill="#cbd5e1"/><rect x="258" y="78" width="140" height="11" rx="2" fill="#cbd5e1"/>
+      <text x="328" y="103" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">AISLE A2 · TECH</text>
+
+      <rect x="34" y="152" width="180" height="72" rx="6" ${hl('B1')} />
+      <rect x="46" y="164" width="156" height="11" rx="2" fill="#cbd5e1"/><rect x="46" y="182" width="156" height="11" rx="2" fill="#cbd5e1"/>
+      <text x="124" y="210" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">AISLE B1 · KITCHEN</text>
+
+      <rect x="246" y="152" width="164" height="72" rx="6" ${hl('B2')} />
+      <rect x="258" y="164" width="140" height="11" rx="2" fill="#cbd5e1"/><rect x="258" y="182" width="140" height="11" rx="2" fill="#cbd5e1"/>
+      <text x="328" y="210" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">AISLE B2 · SMART TV</text>
+
+      <rect x="438" y="30" width="70" height="194" rx="6" ${hl('C1')} />
+      <rect x="450" y="44" width="12" height="145" rx="2" fill="#cbd5e1"/><rect x="484" y="44" width="12" height="145" rx="2" fill="#cbd5e1"/>
+      <text x="473" y="210" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1e293b">C1 · SHOES</text>
+
+      <rect x="342" y="256" width="166" height="54" rx="8" ${hl('Checkout')} />
+      <rect x="355" y="266" width="140" height="14" rx="4" fill="#334155"/>
+      <text x="425" y="298" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">EXPRESS BILLING & PICKUP</text>
+
+      <text x="328" y="136" text-anchor="middle" font-size="8.5" font-weight="700" fill="#94a3b8" letter-spacing="2">MAIN CROSS AISLE</text>
+      <text x="230" y="244" text-anchor="middle" font-size="8.5" font-weight="700" fill="#94a3b8" letter-spacing="2">EXPRESS WALKWAY</text>
+
+      <polyline points="${ptsStr}" fill="none" stroke="#bfdbfe" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="${ptsStr}" fill="none" stroke="#0b5ed7" stroke-width="3.5" stroke-dasharray="7 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#routeArrow)"/>
+      ${footstepsMarkup}
+
+      <circle cx="85" cy="300" r="8" fill="#16a34a" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="85" y="334" text-anchor="middle" font-size="9.5" font-weight="800" fill="#16a34a">ENTRANCE (YOU)</text>
+      <circle cx="${endPt[0]}" cy="${endPt[1]}" r="7" fill="#0b5ed7" stroke="#ffffff" stroke-width="2.5"/>
+    `;
+  }
+
+  function genUniqueId() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "SM-";
+    for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  }
+
+  function addOrUpdateReservation(product, refId = null, qty = 1) {
+    const id = refId || genUniqueId();
+    if (reservations.some((r) => r.id === id)) return;
+    reservations.unshift({
+      id, product, qty, status: "RESERVED", txnId: null,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    });
+    renderReservations();
+  }
+
+  async function reserveCurrentDirect() {
+    if (currentProduct.stock <= 0) {
+      const res = await fetch("/api/notify-coworker", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reason: `Customer tried to reserve out-of-stock item: ${currentProduct.fullName}`,
+          assistance_type: "out_of_stock", requested_item: currentProduct.fullName, target_aisle: currentProduct.aisle
+        })
+      });
+      const data = await res.json();
+      showCoworkerDispatchUI(data);
+      return alert(`${currentProduct.fullName} is out of stock. A store co-worker has been alerted (${data.ticket_id})!`);
+    }
+    addOrUpdateReservation(currentProduct);
+    openReservedPage();
+  }
+
+  function payAtCounter(resId) {
+    const item = reservations.find((r) => r.id === resId);
+    if (!item) return;
+    item.status = "COUNTER";
+    renderReservations();
+  }
+
+  function openPayModal(resId) {
+    const item = reservations.find((r) => r.id === resId);
+    if (!item) return;
+    payingResId = resId;
+    const total = item.product.price * item.qty;
+    el("paySummary").innerHTML = `<strong>${item.product.fullName}</strong> (${item.qty}x)<br>Pass ID: <span class="mono">${item.id}</span> · Total: <strong>₹${total.toLocaleString("en-IN")}</strong>`;
+    el("btnConfirmOnlinePay").textContent = `Pay ₹${total.toLocaleString("en-IN")} Online`;
+    el("payModal").classList.add("open");
+  }
+  function closePayModal() { el("payModal").classList.remove("open"); }
+  function selectPayMethod(opt) {
+    document.querySelectorAll(".pay-opt").forEach((o) => { o.classList.remove("selected"); o.lastElementChild.textContent = "○"; });
+    opt.classList.add("selected"); opt.lastElementChild.textContent = "●";
+  }
+  function completeOnlinePayment() {
+    const item = reservations.find((r) => r.id === payingResId);
+    if (item) {
+      item.status = "PAID";
+      item.txnId = "TXN-" + Math.random().toString(36).substring(2, 10).toUpperCase();
+      renderReservations();
+    }
+    closePayModal();
+  }
+
+  function renderReservations() {
+    const count = reservations.length;
+    el("topReservedCount").textContent = count;
+    document.querySelectorAll(".res-count-sync").forEach((s) => (s.textContent = count));
+
+    const container = el("reservedList");
+    if (!count) {
+      container.innerHTML = `
+        <div class="empty-box">
+          <div style="font-size:2.4rem; margin-bottom:8px;">🧾</div>
+          <strong>No reserved items yet</strong><br>
+          Tap <em>Reserve Item</em> on any product or ask StoreMate AI to reserve an item for you.
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = reservations.map((r) => {
+      const total = r.product.price * r.qty;
+      const badgeClass = r.status === "PAID" ? "paid" : r.status === "COUNTER" ? "counter" : "";
+      const badgeLabel = r.status === "PAID" ? "PAID ONLINE ✅" : r.status === "COUNTER" ? "PAY AT BILLING 🏪" : "RESERVED · UNPAID";
+      return `
+        <div class="res-card">
+          <div class="res-head">
+            <div>
+              <div style="font-weight:800; font-size:0.98rem;">${r.product.icon} ${r.product.fullName}</div>
+              <div style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">Aisle ${r.product.aisle} · Qty ${r.qty} · Reserved ${r.time}</div>
+            </div>
+            <span class="res-badge ${badgeClass}">${badgeLabel}</span>
+          </div>
+          <div class="pass-ticket">
+            <div>
+              <div style="font-size:0.68rem; text-transform:uppercase; opacity:0.7; letter-spacing:0.06em;">Show Unique Pass ID at Billing</div>
+              <div class="pass-id mono">${r.id}</div>
+              ${r.txnId ? `<div style="font-size:0.7rem; color:#86efac; margin-top:2px;">Paid Ref: ${r.txnId}</div>` : ""}
+            </div>
+            <svg width="78" height="36" viewBox="0 0 78 36" aria-label="Barcode">
+              <rect width="78" height="36" rx="6" fill="#ffffff"/>
+              <g fill="#0f172a">
+                <rect x="6" y="6" width="3" height="24"/><rect x="11" y="6" width="1.5" height="24"/>
+                <rect x="15" y="6" width="4" height="24"/><rect x="22" y="6" width="2" height="24"/>
+                <rect x="27" y="6" width="1.5" height="24"/><rect x="31" y="6" width="5" height="24"/>
+                <rect x="39" y="6" width="2" height="24"/><rect x="44" y="6" width="3.5" height="24"/>
+                <rect x="50" y="6" width="1.5" height="24"/><rect x="54" y="6" width="4" height="24"/>
+                <rect x="61" y="6" width="2" height="24"/><rect x="66" y="6" width="5" height="24"/>
+              </g>
+            </svg>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.86rem;">
+            <span style="color:var(--ink-muted); font-weight:600;">Total Bill</span>
+            <strong style="font-size:1.08rem;">₹${total.toLocaleString("en-IN")}</strong>
+          </div>
+          ${r.status === "PAID" ? `
+            <div style="margin-top:10px; display:flex; gap:8px;">
+              <button class="btn-pay-counter" style="flex:1;" onclick="openMapRouteTo('Checkout', 'Entrance → Express Pickup')">📍 Navigate to Express Pickup</button>
+            </div>
+          ` : `
+            <div class="res-actions">
+              <button class="btn-pay-online" onclick="openPayModal('${r.id}')">💳 Pay Online</button>
+              <button class="btn-pay-counter" onclick="payAtCounter('${r.id}')">🏪 Pay at Billing</button>
+            </div>
+            ${r.status === "COUNTER" ? `
+              <button class="btn-pay-counter" style="width:100%; margin-top:8px; background:var(--accent-soft); color:var(--accent); border-color:transparent;"
+                onclick="openMapRouteTo('Checkout', 'Entrance → Express Billing Counter')">👣 Show Footstep Route to Billing Counter</button>
+            ` : ""}
+          `}
+        </div>
+      `;
+    }).join("");
+  }
+
+  renderProducts(PRODUCTS);
+  selectProduct(PRODUCTS[0], false);
+  renderReservations();
+
+  function addTranscript(role, text) {
+    const box = el("transcript");
+    const last = box.lastElementChild;
+    if ((role === "user" || role === "assistant") && !turnSealed[role] && last && last.dataset.role === role) {
+      last.textContent += text;
+    } else {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.dataset.role = role;
+      div.textContent = text;
+      box.appendChild(div);
+      if (role === "user" || role === "assistant") turnSealed[role] = false;
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function addToolCard(tool, data) {
+    monitorCount += 1;
+    el("monitorBadge").textContent = monitorCount;
+
+    const feed = el("toolFeed");
+    if (monitorCount === 1) feed.innerHTML = "";
+    const row = document.createElement("div");
+    row.className = "tool-entry";
+    row.innerHTML = `<strong style="color:#38bdf8;">${tool.toUpperCase()}</strong>: <span>${JSON.stringify(data)}</span>`;
+    feed.prepend(row);
+
+    if (tool === "search_catalog" && data.products?.length) {
+      const match = PRODUCTS.find((p) => p.id === data.products[0].id);
+      if (match) selectProduct(match, false);
+    }
+    if (tool === "get_store_route" && data.to_aisle) {
+      el("routeBadge").textContent = `${data.from} → Aisle ${data.to_aisle} (~${data.estimated_walk_seconds}s)`;
+      renderArchitecturalMap(data.to_aisle);
+    }
+    if (tool === "execute_shopping_action" && data.status === "success") {
+      const match = PRODUCTS.find((p) => p.id === data.product_id);
+      if (match) addOrUpdateReservation(match, data.reference_id, data.quantity || 1);
+    }
+    if (tool === "handoff_to_associate" && data.status === "coworker_notified") {
+      showCoworkerDispatchUI(data);
+    }
+  }
+
+  function bufToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function unlockAudioOutput() {
+    if (!playCtx) playCtx = new AudioContext({ sampleRate: 24000 });
+    if (playCtx.state === "suspended") playCtx.resume();
+  }
+  function playPCM24k(b64) {
+    unlockAudioOutput();
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
+
+    const audioBuf = playCtx.createBuffer(1, float32.length, 24000);
+    audioBuf.getChannelData(0).set(float32);
+    const src = playCtx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(playCtx.destination);
+
+    const now = playCtx.currentTime;
+    if (nextPlayTime < now) nextPlayTime = now;
+    src.start(nextPlayTime);
+    nextPlayTime += audioBuf.duration;
+    activeSources.push(src);
+    src.onended = () => { activeSources = activeSources.filter((s) => s !== src); };
+  }
+  function stopPlayback() {
+    activeSources.forEach((s) => { try { s.stop(); } catch {} });
+    activeSources = [];
+    if (playCtx) nextPlayTime = playCtx.currentTime;
+  }
+
+  function ensureConnected() {
+    if (ws && ws.readyState === WebSocket.OPEN) return Promise.resolve();
+    if (connectPromise) return connectPromise;
+
+    connectPromise = new Promise((resolve, reject) => {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${location.host}/ws/voice?lang=${encodeURIComponent(selectedLang)}`);
+
+      ws.onopen = () => {
+        connectPromise = null;
+        el("connStatus").textContent = "Connected";
+        el("connStatus").className = "status-pill live";
+        el("btnStop").disabled = false;
+        resolve();
+      };
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === "audio") playPCM24k(msg.data);
+        else if (msg.type === "interrupted") { stopPlayback(); turnSealed.assistant = true; }
+        else if (msg.type === "transcript") addTranscript(msg.role, msg.text);
+        else if (msg.type === "turn_complete") { turnSealed.user = true; turnSealed.assistant = true; }
+        else if (msg.type === "tool_event") addToolCard(msg.tool, msg.data);
+        else if (msg.type === "error") addTranscript("system", `Error: ${msg.message}`);
+      };
+      ws.onerror = (err) => { connectPromise = null; reject(err); };
+      ws.onclose = () => { connectPromise = null; cleanupSession(); };
+    });
+    return connectPromise;
+  }
+
+  async function initMicIfNeeded() {
+    if (micStream && micCtx) return;
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    micCtx = new AudioContext();
+    const workletCode = `
+      class PCM16Processor extends AudioWorkletProcessor {
+        constructor() { super(); this.buf = []; this.phase = 0; }
+        process(inputs) {
+          const input = inputs[0]?.[0];
+          if (!input) return true;
+          const ratio = sampleRate / 16000;
+          while (this.phase < input.length) {
+            const s = Math.max(-1, Math.min(1, input[Math.floor(this.phase)]));
+            this.buf.push(s < 0 ? s * 0x8000 : s * 0x7FFF);
+            this.phase += ratio;
+          }
+          this.phase -= input.length;
+          if (this.buf.length >= 1600) {
+            const out = new Int16Array(this.buf.splice(0, 1600));
+            this.port.postMessage(out.buffer, [out.buffer]);
+          }
+          return true;
+        }
+      }
+      registerProcessor('pcm16-processor', PCM16Processor);
+    `;
+    const blobUrl = URL.createObjectURL(new Blob([workletCode], { type: "application/javascript" }));
+    await micCtx.audioWorklet.addModule(blobUrl);
+    const source = micCtx.createMediaStreamSource(micStream);
+    const node = new AudioWorkletNode(micCtx, "pcm16-processor");
+    node.port.onmessage = (e) => {
+      if (micSending && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "audio", data: bufToBase64(e.data) }));
+      }
+    };
+    source.connect(node);
+  }
+
+  function stopMicCapture(notifyServer = true) {
+    clearTimeout(micTimer);
+    clearInterval(countdownInterval);
+    micSending = false;
+    el("btnSpeak5s").textContent = "🎙️ Speak (5s)";
+    el("btnSpeak5s").disabled = false;
+    el("btnStartLive").disabled = false;
+    el("btnMicHero").classList.remove("listening");
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      el("connStatus").textContent = "Connected";
+      el("connStatus").className = "status-pill live";
+      if (notifyServer) ws.send(JSON.stringify({ type: "audio_stream_end" }));
+    }
+  }
+
+  function handleSpeak5sClick() {
+    if (micSending) { stopMicCapture(true); return; }
+    triggerSpeak5s();
+  }
+
+  async function triggerSpeak5s() {
+    if (window.innerWidth < 960) switchMobileTab("paneVoice");
+    unlockAudioOutput();
+    try {
+      await ensureConnected();
+      await initMicIfNeeded();
+    } catch {
+      return addTranscript("system", "Mic unavailable. Type your query in the Voice AI input bar.");
+    }
+    stopPlayback();
+    clearTimeout(micTimer);
+    clearInterval(countdownInterval);
+    turnSealed.user = true;
+
+    let secs = 5;
+    micSending = true;
+    el("btnStartLive").disabled = true;
+    el("btnMicHero").classList.add("listening");
+    el("connStatus").textContent = `Listening (${secs}s)...`;
+    el("connStatus").className = "status-pill listening";
+    el("btnSpeak5s").textContent = `Listening (${secs}s) · Tap to Send`;
+
+    countdownInterval = setInterval(() => {
+      secs -= 1;
+      if (secs > 0) {
+        el("connStatus").textContent = `Listening (${secs}s)...`;
+        el("btnSpeak5s").textContent = `Listening (${secs}s) · Tap to Send`;
+      }
+    }, 1000);
+
+    micTimer = setTimeout(() => { stopMicCapture(true); }, 5000);
+  }
+
+  el("btnStartLive").onclick = async () => {
+    unlockAudioOutput();
+    try {
+      await ensureConnected();
+      await initMicIfNeeded();
+      micSending = true;
+      el("btnSpeak5s").disabled = true;
+      el("btnStartLive").disabled = true;
+      el("btnMicHero").classList.add("listening");
+      el("connStatus").textContent = "Live Mic";
+      el("connStatus").className = "status-pill listening";
+      addTranscript("system", "Continuous mic active.");
+    } catch {
+      addTranscript("system", "Mic unavailable.");
+    }
+  };
+
+  function cleanupSession() {
+    clearTimeout(micTimer);
+    clearInterval(countdownInterval);
+    micSending = false;
+    stopPlayback();
+    if (micStream) micStream.getTracks().forEach((t) => t.stop());
+    if (micCtx) micCtx.close();
+    micStream = null; micCtx = null;
+    el("connStatus").textContent = "Ready";
+    el("connStatus").className = "status-pill";
+    el("btnSpeak5s").textContent = "🎙️ Speak (5s)";
+    el("btnSpeak5s").disabled = false;
+    el("btnStartLive").disabled = false;
+    el("btnStop").disabled = true;
+    el("btnMicHero").classList.remove("listening");
+  }
+
+  el("btnStop").onclick = () => { if (ws) ws.close(); cleanupSession(); };
+
+  async function sendTextPrompt(text) {
+    if (!text) return;
+    if (window.innerWidth < 960) switchMobileTab("paneVoice");
+    unlockAudioOutput();
+    try {
+      await ensureConnected();
+      if (micSending) stopMicCapture(false);
+      turnSealed.user = true;
+      addTranscript("user", text);
+      turnSealed.user = true;
+      ws.send(JSON.stringify({ type: "text", data: text }));
+    } catch {
+      addTranscript("system", "Connection failed.");
+    }
+  }
+
+  function askPreset(prompt) { sendTextPrompt(prompt); }
+  function askAboutCurrent() { sendTextPrompt(`Tell me more about ${currentProduct.fullName}, its stock, and aisle directions.`); }
+
+  el("btnSendText").onclick = () => {
+    const val = el("textInput").value.trim();
+    if (!val) return;
+    el("textInput").value = "";
+    sendTextPrompt(val);
+  };
+  el("textInput").addEventListener("keydown", (e) => { if (e.key === "Enter") el("btnSendText").click(); });
+
+  el("btnCam").onclick = async () => {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      el("video").srcObject = camStream;
+      el("btnSnap").disabled = false;
+    } catch {
+      addTranscript("system", "Camera unavailable. Use 'Upload Photo' instead.");
+    }
+  };
+
+  async function sendImageDataUrl(dataUrl, promptHint) {
+    if (window.innerWidth < 960) switchMobileTab("paneVoice");
+    unlockAudioOutput();
+    try {
+      await ensureConnected();
+      const base64Jpeg = dataUrl.split(",")[1];
+      ws.send(JSON.stringify({ type: "image", data: base64Jpeg }));
+      ws.send(JSON.stringify({ type: "text", data: promptHint }));
+      turnSealed.user = true;
+      addTranscript("user", `[Sent product image] ${promptHint}`);
+      turnSealed.user = true;
+    } catch {
+      addTranscript("system", "Could not connect to send photo.");
+    }
+  }
+
+  el("btnSnap").onclick = () => {
+    const video = el("video"), canvas = el("canvas");
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    sendImageDataUrl(canvas.toDataURL("image/jpeg", 0.8), "Identify this product, check its price, stock, and aisle.");
+  };
+
+  el("fileInput").onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => sendImageDataUrl(reader.result, "Identify this product from the photo and check store availability.");
+    reader.readAsDataURL(file);
+  };
+</script>
+</body>
+</html>
